@@ -48,7 +48,7 @@ const Z80= {
             case 3:  this._r.e=value; break;
             case 4:  this._r.h=value; break;
             case 5:  this._r.l=value; break;
-            case 6:  MMU.rb(this.getHL())=value; break;
+            case 6:  MMU.wb(this.getHL(),value); break;
             case 7:  this._r.a=value; break;
         }
     },
@@ -231,12 +231,26 @@ const Z80= {
     },
 
     //compare register a with register b (CP B)
-    CP_B(){
-        const result= this.sub8(this._r.a,this._r.b);
+    CP_Reg(index){
+        const value=this.getReg(index);
+
+        const result= this.sub8(this._r.a,value);
+
         this._r.f=result.flags;
 
-        this._r.m=1;
-        this._r.t=4;
+        this._r.m= index === 6 ? 2 : 1;
+        this._r.t= index === 6 ? 8 : 4;
+    },
+    
+    CP_Reg(){
+        const value=MMU.rb(this._r.pc++);
+
+        const result= this.sub8(this._r.a,value);
+
+        this._r.f=result.flags;
+
+        this._r.m = 2;
+        this._r.t = 8;
     },
 
     NOP() {
@@ -554,6 +568,119 @@ const Z80= {
         }
 
         this._r.m=  2;
+        this._r.t= 8;
+    },
+    
+    //XOR r/n
+    XOR_Reg(index){
+        const value=this.getReg(index);
+
+        this._r.a=this._r.a^value;
+
+        // XOR:
+        // Z = result == 0
+        // N = 0
+        // H = 0
+        // C = 0
+        this._r.f=0;
+
+        if(this._r.a===0){
+            this._r.f |= this.FLAG_Z;
+        }
+
+        this._r.m= index === 6 ? 2 : 1;
+        this._r.t= index === 6 ? 8 : 4;
+    },
+    
+    XOR_Imm(){
+        const value = MMU.rb(this._r.pc++);
+
+        this._r.a=this._r.a^value;
+
+        // XOR:
+        // Z = result == 0
+        // N = 0
+        // H = 0
+        // C = 0
+        this._r.f=0;
+
+        if(this._r.a===0){
+            this._r.f |= this.FLAG_Z;
+        }
+
+        this._r.m= 2;
+        this._r.t= 8;
+    },
+    
+    //INC r/(HL)
+    INC_Reg(index){
+        const value= this.getReg(index);
+
+        const result= (value+1) & 0xFF;
+
+        let flags= this._r.f & this.FLAG_C;
+
+        //zero
+        if(result===0){
+            flags |= this.FLAG_Z;
+        }
+
+        //Half carry
+        if((value & 0x0F)===0x0F){
+            flags |= this.FLAG_H;
+        }
+
+        //N=0
+        flags &= ~this.FLAG_N;
+
+        this.setReg(index,result);
+
+        this._r.f= flags;
+
+        this._r.m= index === 6 ? 3 : 1;
+        this._r.t= index === 6 ? 12 : 4;
+    },
+    
+    //DEC r/(HL)
+    DEC_Reg(index){
+        const value= this.getReg(index);
+
+        const result= (value-1) & 0xFF;
+
+        let flags= this._r.f & this.FLAG_C;
+
+        //zero
+        if(result===0){
+            flags |= this.FLAG_Z;
+        }
+
+        //subtraction
+        flags |=~this.FLAG_N;
+
+        //Half borrow
+        if((value & 0x0F)=== 0){
+            flags |= this.FLAG_H;
+        }
+
+  
+
+        this.setReg(index,result);
+
+        this._r.f= flags;
+
+        this._r.m= index === 6 ? 3 : 1;
+        this._r.t= index === 6 ? 12 : 4;
+    },
+    
+    //INC rr
+    INC_Pair(index){
+        const value=this.getPair(index);
+
+        const result= (value+1) & 0xFFFF;
+
+        this.setPair(index,result);
+
+        this._r.m= 2;
         this._r.t= 8;
     },
 
