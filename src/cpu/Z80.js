@@ -683,6 +683,37 @@ const Z80= {
         this._r.m= 2;
         this._r.t= 8;
     },
+    //DEC rr
+    DEC_Pair(index){
+      const value = this.getPair(index);
+      
+      const result=(value-1) & 0xFFFF;
+
+      this.setPair(index,result);
+
+      this._r.m=2;
+      this._r.t=8;
+    },
+    //ADD HL,rr
+    ADD_HL_Pair(index){
+        const hl=this.getHL();
+        const value=this.getPair(index);
+        const result=hl+value;
+
+        let flags=this._r.f & this.FLAG_Z; // preserve Z
+
+        if(((hl & 0x0FFF)+(value & 0x0FFF))>0x0FFF){
+            flags |= this.FLAG_H;
+        }
+
+        if(result>0xFFFF){
+            flags |= this.FLAG_C;
+        }
+
+        this._r.h= (result >> 8) & 0xFF;
+        this._r.l= result & 0xFF;
+        this._r.f= flags;
+    },
 
     exec() {
 
